@@ -77,11 +77,11 @@ ol#list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 #stage.idle #clock{opacity:.55}
 #stage.warn{--digit:var(--amber)!important}
 #stage.crit{--digit:var(--led)!important}
-#stage.blink #clock{animation:blink 1s steps(1) infinite}
+#stage.blink{animation:pulse 2s ease-in-out infinite}
 #stage.over{background:#b00000;--digit:#fff!important}
 #stage.over #foot,#stage.over #who{color:#fff}
-@keyframes blink{50%{opacity:.15}}
-@media(prefers-reduced-motion:reduce){#stage.blink #clock{animation:none}#stage.blink{background:#2a0000}#bar{transition:none}}
+@keyframes pulse{0%,100%{background:#000}50%{background:#3d0000}}
+@media(prefers-reduced-motion:reduce){#stage.blink{animation:none;background:#2a0000}#bar{transition:none}}
 #ctl{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:10px;background:rgba(20,20,20,.92);border:1px solid #333;border-radius:16px;width:max-content;max-width:calc(100vw - 24px)}
 #ctl button{min-height:52px;font-size:17px}
 #ctl button.pri{min-width:130px}
@@ -130,12 +130,12 @@ body.libre .add{grid-template-columns:minmax(0,1fr) 5.5em auto}
   <div class="set">
     <label for="warn">Passage en orange à (minutes restantes)</label><input id="warn" type="number" min="0" max="60" inputmode="numeric">
     <label for="crit">Passage en rouge à (minutes restantes)</label><input id="crit" type="number" min="0" max="30" inputmode="numeric">
-    <label for="blk">Clignotement à (secondes restantes)</label><input id="blk" type="number" min="0" max="600" inputmode="numeric">
+    <label for="blk">Pulsation du fond à (secondes restantes)</label><input id="blk" type="number" min="0" max="600" inputmode="numeric">
     <label class="pg" for="lthr">Signaler un set raccourci à partir de (minutes perdues)</label><input class="pg" id="lthr" type="number" min="1" max="60" inputmode="numeric">
     <label for="col">Couleur des chiffres</label>
     <select id="col"><option value="#f2f2f2">Blanc</option><option value="#ff2a2a">Rouge LED</option><option value="#3ddc84">Vert</option><option value="#3aa0ff">Bleu</option></select>
   </div>
-  <p class="note">Par défaut : blanc, orange à 5 min, rouge à 1 min, clignotant à 30 s. À 0, le chrono continue en dépassement (+0:42) sur fond rouge plein.</p>
+  <p class="note">Par défaut : blanc, orange à 5 min, rouge à 1 min, fond qui pulse doucement en rouge sombre à 30 s. À 0, le chrono continue en dépassement (+0:42) sur fond rouge plein.</p>
 
   <div class="go">
     <button class="ghost" id="reset" type="button">Reprendre au 1er DJ</button>
