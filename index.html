@@ -94,13 +94,25 @@ ol#list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .hms input{min-height:72px;font:700 44px "Barlow Condensed",sans-serif;text-align:center;padding:0}
 .pre{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}.pre button{flex:1 1 auto;min-height:44px}
 .eb{display:flex;gap:10px;justify-content:flex-end;margin-top:8px}.eb button{min-height:52px;min-width:120px}
+.mode{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;background:var(--card);border:1px solid var(--line);border-radius:14px;margin:0 0 8px}
+.mode button{min-height:56px;border:0;background:none;border-radius:10px;font:700 22px/1.1 "Barlow Condensed",sans-serif;color:var(--mut)}
+.mode button[aria-pressed="true"]{background:#f2f2f2;color:#000}
+.mode button small{display:block;font:400 13px/1.2 Barlow,sans-serif;opacity:.8}
+body.libre .fin,body.libre .when,body.libre .pg{display:none!important}
+body.libre .row{grid-template-columns:2.2em minmax(0,1fr) 5.5em auto}
+body.libre .add{grid-template-columns:minmax(0,1fr) 5.5em auto}
+@media(max-width:560px){body.libre .row{grid-template-columns:1.6em minmax(0,1fr) minmax(0,1fr)}body.libre .row>.dur{grid-column:2/-1}body.libre .add{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 #wl{position:absolute;top:max(8px,env(safe-area-inset-top));right:12px;font-size:13px;color:var(--mut)}
 </style>
 </head>
 <body>
 <main id="setup">
   <h1>Chrono <b>DJ</b></h1>
-  <p class="sub">Prépare le line-up, puis passe en mode scène. Chaque set se lance à la main.</p>
+  <p class="sub">Choisis le type de soirée, prépare le line-up, puis passe en mode scène. Chaque set se lance à la main.</p>
+  <div class="mode" role="group" aria-label="Type de soirée">
+    <button type="button" data-mode="libre">Soirée libre<small>Durées seules, on enchaîne quand on veut</small></button>
+    <button type="button" data-mode="prog">Soirée programmée<small>Heures de fin, l'horaire est tenu</small></button>
+  </div>
 
   <h2>Line-up</h2>
   <ol id="list"></ol>
@@ -110,8 +122,8 @@ ol#list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
     <div class="fin"><span>fin</span><input id="ae" type="time" aria-label="Heure de fin"></div>
     <button class="pri" type="submit">Ajouter</button>
   </form>
-  <div class="auto"><label for="as">Début de soirée</label><input id="as" type="time" value="20:00"><button type="button" id="afill">Calculer toutes les heures de fin</button></div>
-  <p class="note">L'heure de fin fixe la fin du compte à rebours : si un DJ démarre en retard, son set est raccourci et l'horaire est tenu. Sans heure de fin, le chrono suit seulement la durée.</p>
+  <div class="auto pg"><label for="as">Début de soirée</label><input id="as" type="time" value="20:00"><button type="button" id="afill">Calculer toutes les heures de fin</button></div>
+  <p class="note pg">L'heure de fin fixe la fin du compte à rebours : si un DJ démarre en retard, son set est raccourci et l'horaire est tenu. Sans heure de fin, le chrono suit seulement la durée.</p>
   <p class="total" id="total"></p>
 
   <h2>Alertes</h2>
@@ -119,7 +131,7 @@ ol#list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
     <label for="warn">Passage en orange à (minutes restantes)</label><input id="warn" type="number" min="0" max="60" inputmode="numeric">
     <label for="crit">Passage en rouge à (minutes restantes)</label><input id="crit" type="number" min="0" max="30" inputmode="numeric">
     <label for="blk">Clignotement à (secondes restantes)</label><input id="blk" type="number" min="0" max="600" inputmode="numeric">
-    <label for="lthr">Signaler un set raccourci à partir de (minutes perdues)</label><input id="lthr" type="number" min="1" max="60" inputmode="numeric">
+    <label class="pg" for="lthr">Signaler un set raccourci à partir de (minutes perdues)</label><input class="pg" id="lthr" type="number" min="1" max="60" inputmode="numeric">
     <label for="col">Couleur des chiffres</label>
     <select id="col"><option value="#f2f2f2">Blanc</option><option value="#ff2a2a">Rouge LED</option><option value="#3ddc84">Vert</option><option value="#3aa0ff">Bleu</option></select>
   </div>
@@ -176,34 +188,47 @@ const KEY='chronoDJ.v1';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9);
-const def={lineup:[{id:uid(),name:'Opening',min:45,end:'20:45'},{id:uid(),name:'DJ Nova',min:60,end:'21:45'},{id:uid(),name:'Kaya',min:75,end:'23:00'},{id:uid(),name:'Closing B2B',min:90,end:'00:30'}],idx:0,running:false,fresh:true,short:0,endAt:0,left:45*60000,warn:5,crit:1,blk:30,lateThr:5,col:'#f2f2f2',stage:false,v:2};
+const lorix=()=>[{id:uid(),name:'DJ Lorix',min:60,end:''}];
+const def={mode:'libre',lus:{libre:lorix(),prog:lorix()},idx:0,running:false,fresh:true,short:0,endAt:0,left:60*60000,warn:5,crit:1,blk:30,lateThr:5,col:'#f2f2f2',stage:false,v:3};
 let S;
 let raw=null;try{raw=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
 S=Object.assign({},def,raw||{});
 if(raw&&!(raw.v>=2)){S.col='#f2f2f2';S.blk=30;S.v=2}
+if(raw&&!(raw.v>=3)){
+  /* v3 : un line-up par type de soirée. L'ancien line-up de démo est remplacé, un line-up saisi est gardé. */
+  const old=Array.isArray(raw.lineup)?raw.lineup:[];
+  const demo=old.map(d=>d.name).join('|')==='Opening|DJ Nova|Kaya|Closing B2B';
+  S.lus={libre:lorix(),prog:lorix()};S.mode='libre';
+  if(old.length&&!demo){if(old.some(d=>d.end)){S.lus.prog=old;S.mode='prog'}else S.lus.libre=old}
+  else{S.idx=0;S.running=false;S.fresh=true;S.short=0;S.left=60*60000;S.stage=false}
+  delete S.lineup;S.v=3;
+}
+if(!S.lus||!S.lus.libre||!S.lus.prog)S.lus={libre:lorix(),prog:lorix()};
+if(S.mode!=='prog')S.mode='libre';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
-const cur=()=>S.lineup[S.idx];
+function LU(){return S.lus[S.mode]}
+const cur=()=>LU()[S.idx];
 const durMs=d=>(d?d.min:0)*60000;
 const hm=t=>{const x=new Date(t);return String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0')};
 const toMin=v=>{const[a,b]=String(v).split(':').map(Number);return a*60+b};
 const fromMin=m=>{m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
 /* heure de fin : l'occurrence la plus proche de maintenant (gère les sets après minuit) */
 function schedEnd(d){
-  if(!d||!/^\d\d:\d\d$/.test(d.end||''))return null;
+  if(S.mode!=='prog'||!d||!/^\d\d:\d\d$/.test(d.end||''))return null;
   const now=Date.now(),x=new Date();const[h,m]=d.end.split(':').map(Number);x.setHours(h,m,0,0);
   let t=x.getTime();if(t-now>12*3600e3)t-=864e5;if(now-t>12*3600e3)t+=864e5;return t;
 }
 
 /* ---------- Réglages ---------- */
 function whenTxt(i){
-  const d=S.lineup[i];if(!d.end)return 'Pas d\'heure de fin : chrono à la durée';
-  const st=toMin(d.end)-d.min,p=S.lineup[i-1];
+  const d=LU()[i];if(!d.end)return 'Pas d\'heure de fin : chrono à la durée';
+  const st=toMin(d.end)-d.min,p=LU()[i-1];
   let t=`Créneau <b>${fromMin(st)} → ${esc(d.end)}</b>`;
   if(p&&p.end){const gap=((st-toMin(p.end))%1440+1440)%1440;if(gap>0&&gap<720)t+=` · <span class="bad">trou de ${gap} min après le DJ précédent</span>`;else if(gap>720)t+=` · <span class="bad">chevauche le DJ précédent de ${1440-gap} min</span>`}
   return t;
 }
 function renderList(){
-  const L=S.lineup;
+  const L=LU();
   $('list').innerHTML=L.length?L.map((d,i)=>`<li class="row${i===S.idx?' cur':''}" data-i="${i}">
     <span class="num">${i+1}</span>
     <input value="${esc(d.name)}" data-f="name" aria-label="Nom du DJ ${i+1}">
@@ -217,14 +242,14 @@ function renderList(){
   $('tostage').disabled=!L.length;
 }
 $('list').addEventListener('change',e=>{
-  const li=e.target.closest('li[data-i]');if(!li)return;const d=S.lineup[+li.dataset.i];
+  const li=e.target.closest('li[data-i]');if(!li)return;const d=LU()[+li.dataset.i];
   if(e.target.dataset.f==='name')d.name=e.target.value.trim()||'DJ';
   if(e.target.dataset.f==='min'){d.min=Math.max(1,Math.min(600,Math.round(+e.target.value)||1));if(+li.dataset.i===S.idx&&S.fresh)S.left=durMs(d)}
   if(e.target.dataset.f==='end')d.end=e.target.value||'';
   save();renderList();
 });
 $('list').addEventListener('click',e=>{
-  const b=e.target.closest('button[data-a]');if(!b)return;const i=+b.closest('li').dataset.i,L=S.lineup,a=b.dataset.a;
+  const b=e.target.closest('button[data-a]');if(!b)return;const i=+b.closest('li').dataset.i,L=LU(),a=b.dataset.a;
   const c=cur();
   if(a==='del')L.splice(i,1);
   if(a==='up'&&i>0)[L[i-1],L[i]]=[L[i],L[i-1]];
@@ -236,17 +261,26 @@ $('list').addEventListener('click',e=>{
 $('addf').addEventListener('submit',e=>{
   e.preventDefault();const n=$('an').value.trim();if(!n){$('an').focus();return}
   const m=Math.max(1,Math.min(600,Math.round(+$('am').value)||60));
-  const last=S.lineup[S.lineup.length-1];
-  const end=$('ae').value||(last&&last.end?fromMin(toMin(last.end)+m):'');
-  S.lineup.push({id:uid(),name:n,min:m,end});if(S.lineup.length===1){S.idx=0;S.fresh=true;S.left=durMs(cur())}
+  const last=LU()[LU().length-1];
+  const end=S.mode!=='prog'?'':($('ae').value||(last&&last.end?fromMin(toMin(last.end)+m):''));
+  LU().push({id:uid(),name:n,min:m,end});if(LU().length===1){S.idx=0;S.fresh=true;S.left=durMs(cur())}
   $('an').value='';$('ae').value='';save();renderList();$('an').focus();
 });
 save();
 for(const k of ['warn','crit','blk','col']){$(k).value=S[k];$(k).addEventListener('change',()=>{S[k]=['warn','crit','blk'].includes(k)?Math.max(0,+$(k).value||0):$(k).value;save()})}
 $('lthr').value=S.lateThr;$('lthr').addEventListener('change',()=>{S.lateThr=Math.max(1,+$('lthr').value||5);save()});
-$('afill').addEventListener('click',()=>{const v=$('as').value;if(!v)return;let t=toMin(v);for(const d of S.lineup){t+=d.min;d.end=fromMin(t)}save();renderList()});
+$('afill').addEventListener('click',()=>{const v=$('as').value;if(!v)return;let t=toMin(v);for(const d of LU()){t+=d.min;d.end=fromMin(t)}save();renderList()});
 $('reset').addEventListener('click',()=>{S.idx=0;S.running=false;S.fresh=true;S.short=0;S.left=durMs(cur());save();renderList()});
-$('tostage').addEventListener('click',()=>{if(!S.lineup.length)return;openStage(true)});
+function renderMode(){
+  document.body.classList.toggle('libre',S.mode!=='prog');
+  for(const b of document.querySelectorAll('.mode button'))b.setAttribute('aria-pressed',String(b.dataset.mode===S.mode));
+}
+document.querySelector('.mode').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-mode]');if(!b||b.dataset.mode===S.mode)return;
+  S.mode=b.dataset.mode;S.idx=0;S.running=false;S.fresh=true;S.short=0;S.left=durMs(cur());
+  save();renderMode();renderList();
+});
+$('tostage').addEventListener('click',()=>{if(!LU().length)return;openStage(true)});
 
 /* ---------- Scène ---------- */
 const stage=$('stage');
@@ -275,10 +309,10 @@ function draw(){
   $('clock').innerHTML=[...txt].map(c=>`<span class="${c===':'?'c':c==='+'?'s':''}">${c}</span>`).join('');
   $('clock').style.fontSize=txt.length>5?'min(24vw,52vh)':'';
   $('who').textContent=d.name;
-  const n=S.lineup[S.idx+1];
+  const n=LU()[S.idx+1];
   $('nxt').textContent=n?`Ensuite : ${n.name}`:'Dernier set';
   const se=schedEnd(d);
-  $('hint').textContent=(S.running?'':(S.fresh?'Prêt · ':'En pause · '))+(se?`fin ${S.running?hm(S.endAt):d.end}`:'');
+  $('hint').textContent=[S.running?'':(S.fresh?'Prêt':'En pause'),se?`fin ${S.running?hm(S.endAt):d.end}`:''].filter(Boolean).join(' · ');
   const late=$('late');
   if(S.running&&S.short>0){late.hidden=false;late.textContent=`Set raccourci de ${S.short} min · fin maintenue à ${hm(S.endAt)}`}
   else if(S.fresh&&se&&total-ms>=S.lateThr*60000&&ms>0){late.hidden=false;late.textContent=`Retard : il ne reste que ${Math.ceil(ms/60000)} min sur ${d.min}`}
@@ -293,7 +327,7 @@ function draw(){
   stage.classList.toggle('warn',live&&!isC&&S.warn>0&&ms<=S.warn*60000);
   $('bplay').textContent=S.running?'Pause':(S.fresh?'Start':'Reprendre');
   $('bprev').disabled=S.idx===0;
-  $('bnext').disabled=S.idx>=S.lineup.length-1;
+  $('bnext').disabled=S.idx>=LU().length-1;
 }
 function play(){
   if(S.running){S.left=S.endAt-Date.now();S.running=false}
@@ -306,7 +340,7 @@ function play(){
   save();draw();
 }
 function go(i){
-  if(i<0||i>=S.lineup.length)return;
+  if(i<0||i>=LU().length)return;
   S.idx=i;S.running=false;S.fresh=true;S.short=0;S.left=durMs(cur());save();draw();
 }
 function adj(min){if(S.running)S.endAt+=min*60000;else{S.left=leftMs()+min*60000;S.fresh=false}save();draw()}
@@ -371,12 +405,12 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='Escape')$('ctl').hidden=true;
 });
 
-if(S.idx>=S.lineup.length)S.idx=0;
+if(S.idx>=LU().length)S.idx=0;
 if(!S.running&&cur()&&!(S.left>0||S.left<0))S.left=durMs(cur());
 if(typeof S.fresh!=='boolean')S.fresh=!S.running&&S.left===durMs(cur());
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude\.ai|claudeusercontent/.test(location.hostname)){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
-renderList();
-if(S.stage&&S.lineup.length)openStage(false);
+renderMode();renderList();
+if(S.stage&&LU().length)openStage(false);
 }
 </script>
 </body>

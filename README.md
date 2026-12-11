@@ -7,5 +7,5 @@
 5. Sur l'iPad, ouvre l'adresse dans **Safari**, puis **Partager > Sur l'écran d'accueil**.
 6. Ouvre l'app une fois avec du réseau : elle marche ensuite hors ligne.
 
-Mise à jour : remplace les fichiers dans le dépôt et change `VERSION` dans `sw.js` (ex. `chrono-dj-v5`).
+Mise à jour : remplace les fichiers dans le dépôt et change `VERSION` dans `sw.js` (ex. `chrono-dj-v7`).
 Les données (line-up, réglages) restent sur l'iPad, dans l'app installée.
