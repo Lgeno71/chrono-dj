@@ -102,13 +102,19 @@ body.libre .fin,body.libre .when,body.libre .pg{display:none!important}
 body.libre .row{grid-template-columns:2.2em minmax(0,1fr) 5.5em auto}
 body.libre .add{grid-template-columns:minmax(0,1fr) 5.5em auto}
 @media(max-width:560px){body.libre .row{grid-template-columns:1.6em minmax(0,1fr) minmax(0,1fr)}body.libre .row>.dur{grid-column:2/-1}body.libre .add{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
+.top h1,.top h2{margin:0}
+#gear{min-width:52px;min-height:52px;padding:0;display:grid;place-items:center;color:var(--mut);border-color:var(--line)}
+#cfg{position:fixed;inset:0;z-index:6;background:rgba(0,0,0,.75);display:flex;justify-content:flex-end}
+#cfg .sheet{background:#0b0b0b;border-left:1px solid var(--line);width:min(560px,100%);height:100%;overflow-y:auto;padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(30px,env(safe-area-inset-bottom)) 20px}
+#cfg h3{font:700 22px/1.1 "Barlow Condensed",sans-serif;margin:8px 0 12px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+#cfg .hyp{margin-top:28px}
 #wl{position:absolute;top:max(8px,env(safe-area-inset-top));right:12px;font-size:13px;color:var(--mut)}
 </style>
 </head>
 <body>
 <main id="setup">
-  <h1>Chrono <b>DJ</b></h1>
-  <p class="sub">Choisis le type de soirée, prépare le line-up, puis passe en mode scène. Chaque set se lance à la main.</p>
+  <div class="top"><h1>Chrono <b>DJ</b></h1><button type="button" id="gear" class="ghost" aria-label="Réglages" title="Réglages"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div>
   <div class="mode" role="group" aria-label="Type de soirée">
     <button type="button" data-mode="libre">Soirée libre<small>Durées seules, on enchaîne quand on veut</small></button>
     <button type="button" data-mode="prog">Soirée programmée<small>Heures de fin, l'horaire est tenu</small></button>
@@ -126,7 +132,15 @@ body.libre .add{grid-template-columns:minmax(0,1fr) 5.5em auto}
   <p class="note pg">L'heure de fin fixe la fin du compte à rebours : si un DJ démarre en retard, son set est raccourci et l'horaire est tenu. Sans heure de fin, le chrono suit seulement la durée.</p>
   <p class="total" id="total"></p>
 
-  <h2>Alertes</h2>
+  <div class="go">
+    <button class="ghost" id="reset" type="button">Reprendre au 1er DJ</button>
+    <button class="pri" id="tostage" type="button">Mode scène ▸</button>
+  </div>
+
+  <div id="cfg" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cfgt">
+      <div class="top"><h2 id="cfgt">Réglages</h2><button type="button" id="cfgx" class="pri">OK</button></div>
+  <h3>Alertes</h3>
   <div class="set">
     <label for="warn">Passage en orange à (minutes restantes)</label><input id="warn" type="number" min="0" max="60" inputmode="numeric">
     <label for="crit">Passage en rouge à (minutes restantes)</label><input id="crit" type="number" min="0" max="30" inputmode="numeric">
@@ -137,16 +151,13 @@ body.libre .add{grid-template-columns:minmax(0,1fr) 5.5em auto}
   </div>
   <p class="note">Par défaut : blanc, orange à 5 min, rouge à 1 min, fond qui pulse doucement en rouge sombre à 30 s. À 0, le chrono continue en dépassement (+0:42) sur fond rouge plein.</p>
 
-  <div class="go">
-    <button class="ghost" id="reset" type="button">Reprendre au 1er DJ</button>
-    <button class="pri" id="tostage" type="button">Mode scène ▸</button>
-  </div>
-
   <ul class="hyp">
     <li>Données gardées uniquement dans ce navigateur, sur cet appareil.</li>
     <li>Écran scène : touche l'écran pour afficher les commandes, « Régler… » pour saisir le temps restant exact. Clavier : Espace = start/pause, → = DJ suivant, ← = précédent, F = plein écran.</li>
     <li>Mets l'appareil en paysage et coupe le verrouillage auto si l'écran s'éteint malgré tout.</li>
   </ul>
+    </div>
+  </div>
 </main>
 
 <section id="stage" hidden>
@@ -280,6 +291,11 @@ document.querySelector('.mode').addEventListener('click',e=>{
   S.mode=b.dataset.mode;S.idx=0;S.running=false;S.fresh=true;S.short=0;S.left=durMs(cur());
   save();renderMode();renderList();
 });
+const cfg=$('cfg');
+$('gear').onclick=()=>{cfg.hidden=false;$('cfgx').focus()};
+$('cfgx').onclick=()=>{cfg.hidden=true;$('gear').focus()};
+cfg.addEventListener('click',e=>{if(e.target===cfg)cfg.hidden=true});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!cfg.hidden)cfg.hidden=true});
 $('tostage').addEventListener('click',()=>{if(!LU().length)return;openStage(true)});
 
 /* ---------- Scène ---------- */
