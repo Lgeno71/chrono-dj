@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Chrono DJ">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>Chrono DJ</title>
+<meta name="claude:search" content="Compte à rebours plein écran pour DJ, posé face à la table de mixage. On saisit un line-up (nom du DJ et durée du set), on lance chaque set à la main, et d'énormes chiffres lumineux sur fond noir indiquent le temps de mix restant, avec alerte couleur en fin de set. Ressemble à un afficheur de scène ou un timer de stage manager.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: outil de scène, sobre, zéro fioriture, lisible à 3 m dans le noir.
+   IDEA: l'afficheur LED posé sur le booth, face au DJ.
+   PICTURE: les chiffres eux-mêmes, qui occupent tout l'écran.
+   COLOUR/TYPE: noir total, chiffres rouge LED (comme la photo), ambre puis rouge plein en fin de set. Barlow Condensed.
+   LAYOUT: écran scène = nom / chrono / suivant ; écran réglages = une colonne calme. */
+:root{color-scheme:dark;--bg:#000;--ink:#f2f2f2;--mut:#8a8a8a;--line:#262626;--card:#0f0f0f;--led:#ff2a2a;--amber:#ffb020;--ok:#3ddc84}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:#161616;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+button.pri{background:var(--led);border-color:var(--led);color:#fff;font-weight:600}
+button.ghost{background:none}
+input,select{min-height:44px;font-size:16px;background:#0a0a0a;border:1px solid #333;border-radius:10px;padding:0 12px}
+[hidden]{display:none!important}
+
+/* ---------- Réglages ---------- */
+#setup{max-width:720px;margin:0 auto;padding:max(24px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 40px max(18px,env(safe-area-inset-left))}
+h1{font:700 44px/1.05 "Barlow Condensed",sans-serif;margin:0 0 4px;text-wrap:balance}
+h1 b{color:var(--led)}
+.sub{color:var(--mut);margin:0 0 24px}
+h2{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:32px 0 12px}
+ol#list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.row{display:grid;grid-template-columns:2.2em minmax(0,1fr) 5.5em 6.6em auto;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px}
+.row.cur{border-color:var(--led)}
+.when{grid-column:2/-1;font-size:14px;color:var(--mut);margin-top:-2px}.when b{color:#ddd;font-weight:600}.when .bad{color:var(--amber)}
+.fin{display:flex;align-items:center;gap:4px}.fin span{color:var(--mut);font-size:14px}.fin input{width:100%;padding:0 6px}
+.auto{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px;font-size:15px;color:#cfcfcf}.auto input{width:7.5em}
+.num{font:700 22px "Barlow Condensed";color:var(--mut);text-align:center}
+.row.cur .num{color:var(--led)}
+.dur{display:flex;align-items:center;gap:4px}.dur input{width:100%;text-align:right;padding:0 6px}.dur span{color:var(--mut);font-size:14px}
+.acts{display:flex;gap:4px}.acts button{min-width:44px;padding:0 8px}
+.add{display:grid;grid-template-columns:minmax(0,1fr) 5.5em 6.6em auto;gap:8px;margin-top:10px}
+.total{color:var(--mut);margin:10px 0 0;font-size:15px}
+.set{display:grid;grid-template-columns:minmax(0,1fr) 7em;gap:10px 12px;align-items:center}
+.set label{color:#cfcfcf}
+.note{font-size:14px;color:var(--mut);margin-top:6px}
+.go{position:sticky;bottom:0;padding:14px 0 max(14px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#000 30%);display:flex;gap:10px;margin-top:24px}
+.go button{flex:1;min-height:56px;font-size:18px}
+.empty{color:var(--mut);padding:18px;border:1px dashed #333;border-radius:12px;text-align:center}
+.hyp{margin-top:32px;font-size:14px;color:var(--mut);border-top:1px solid var(--line);padding-top:14px}
+.hyp li{margin:4px 0}
+@media(max-width:560px){.row{grid-template-columns:1.6em minmax(0,1fr) minmax(0,1fr)}.row>input{grid-column:2/-1}.row>.dur{grid-column:2}.row>.fin{grid-column:3}.when{grid-column:2/-1}.acts{grid-column:1/-1;justify-content:flex-end}.add{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.add>input{grid-column:1/-1}h1{font-size:36px}}
+
+/* ---------- Scène ---------- */
+#stage{position:fixed;inset:0;display:grid;grid-template-rows:auto 1fr auto;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:#000;user-select:none;-webkit-user-select:none;transition:background .4s}
+#who{font:700 clamp(28px,min(9vw,13vh),140px)/1 "Barlow Condensed",sans-serif;text-align:center;text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-top:1vh}
+#clock{display:flex;align-items:center;justify-content:center;font:700 min(36vw,62vh)/.9 "Barlow Condensed",sans-serif;color:var(--digit);text-shadow:0 0 .08em color-mix(in srgb,var(--digit) 55%,transparent);white-space:nowrap}
+#clock span{display:inline-block;width:.52em;text-align:center}
+#clock span.c{width:.24em;position:relative;top:-.06em}
+#clock span.s{width:.36em}
+#foot{display:flex;justify-content:space-between;align-items:end;gap:12px;font:500 clamp(16px,min(3.6vw,5vh),44px)/1.1 "Barlow Condensed",sans-serif;color:var(--mut)}
+#nxt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hint{color:var(--ink);white-space:nowrap}
+#late{justify-self:center;margin-top:1vh;padding:.25em .7em;border-radius:.4em;background:var(--amber);color:#000;font:700 clamp(18px,min(4.2vw,6vh),56px)/1.15 "Barlow Condensed",sans-serif;text-align:center;max-width:100%}
+#stage{grid-template-rows:auto auto 1fr auto}#who{grid-row:1}#late{grid-row:2}#clock{grid-row:3}#foot{grid-row:4}
+#bar{position:absolute;left:0;bottom:0;height:max(6px,1vh);background:var(--digit);width:0;transition:width .3s linear}
+#stage.idle #clock{opacity:.55}
+#stage.warn{--digit:var(--amber)!important}
+#stage.crit{--digit:var(--led)!important}
+#stage.blink #clock{animation:blink 1s steps(1) infinite}
+#stage.over{background:#b00000;--digit:#fff!important}
+#stage.over #foot,#stage.over #who{color:#fff}
+@keyframes blink{50%{opacity:.15}}
+@media(prefers-reduced-motion:reduce){#stage.blink #clock{animation:none}#stage.blink{background:#2a0000}#bar{transition:none}}
+#ctl{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:10px;background:rgba(20,20,20,.92);border:1px solid #333;border-radius:16px;width:max-content;max-width:calc(100vw - 24px)}
+#ctl button{min-height:52px;font-size:17px}
+#ctl button.pri{min-width:130px}
+#ed{position:fixed;inset:0;background:rgba(0,0,0,.8);display:grid;place-items:center;padding:16px;z-index:5}
+#ed form{background:#141414;border:1px solid #333;border-radius:18px;padding:22px;width:min(520px,100%)}
+#ed h3{font:700 28px/1.1 "Barlow Condensed",sans-serif;margin:0 0 4px}
+#ed p{margin:0 0 16px;color:var(--mut);font-size:15px}
+.hms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.hms label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+.hms input{min-height:72px;font:700 44px "Barlow Condensed",sans-serif;text-align:center;padding:0}
+.pre{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}.pre button{flex:1 1 auto;min-height:44px}
+.eb{display:flex;gap:10px;justify-content:flex-end;margin-top:8px}.eb button{min-height:52px;min-width:120px}
+#wl{position:absolute;top:max(8px,env(safe-area-inset-top));right:12px;font-size:13px;color:var(--mut)}
+</style>
+</head>
+<body>
+<main id="setup">
+  <h1>Chrono <b>DJ</b></h1>
+  <p class="sub">Prépare le line-up, puis passe en mode scène. Chaque set se lance à la main.</p>
+
+  <h2>Line-up</h2>
+  <ol id="list"></ol>
+  <form class="add" id="addf">
+    <input id="an" placeholder="Nom du DJ" autocomplete="off" aria-label="Nom du DJ">
+    <div class="dur"><input id="am" type="number" inputmode="numeric" min="1" max="600" value="60" aria-label="Durée en minutes"><span>min</span></div>
+    <div class="fin"><span>fin</span><input id="ae" type="time" aria-label="Heure de fin"></div>
+    <button class="pri" type="submit">Ajouter</button>
+  </form>
+  <div class="auto"><label for="as">Début de soirée</label><input id="as" type="time" value="20:00"><button type="button" id="afill">Calculer toutes les heures de fin</button></div>
+  <p class="note">L'heure de fin fixe la fin du compte à rebours : si un DJ démarre en retard, son set est raccourci et l'horaire est tenu. Sans heure de fin, le chrono suit seulement la durée.</p>
+  <p class="total" id="total"></p>
+
+  <h2>Alertes</h2>
+  <div class="set">
+    <label for="warn">Passage en orange à (minutes restantes)</label><input id="warn" type="number" min="0" max="60" inputmode="numeric">
+    <label for="crit">Passage en rouge à (minutes restantes)</label><input id="crit" type="number" min="0" max="30" inputmode="numeric">
+    <label for="blk">Clignotement à (secondes restantes)</label><input id="blk" type="number" min="0" max="600" inputmode="numeric">
+    <label for="lthr">Signaler un set raccourci à partir de (minutes perdues)</label><input id="lthr" type="number" min="1" max="60" inputmode="numeric">
+    <label for="col">Couleur des chiffres</label>
+    <select id="col"><option value="#f2f2f2">Blanc</option><option value="#ff2a2a">Rouge LED</option><option value="#3ddc84">Vert</option><option value="#3aa0ff">Bleu</option></select>
+  </div>
+  <p class="note">Par défaut : blanc, orange à 5 min, rouge à 1 min, clignotant à 30 s. À 0, le chrono continue en dépassement (+0:42) sur fond rouge plein.</p>
+
+  <div class="go">
+    <button class="ghost" id="reset" type="button">Reprendre au 1er DJ</button>
+    <button class="pri" id="tostage" type="button">Mode scène ▸</button>
+  </div>
+
+  <ul class="hyp">
+    <li>Données gardées uniquement dans ce navigateur, sur cet appareil.</li>
+    <li>Écran scène : touche l'écran pour afficher les commandes, « Régler… » pour saisir le temps restant exact. Clavier : Espace = start/pause, → = DJ suivant, ← = précédent, F = plein écran.</li>
+    <li>Mets l'appareil en paysage et coupe le verrouillage auto si l'écran s'éteint malgré tout.</li>
+  </ul>
+</main>
+
+<section id="stage" hidden>
+  <div id="wl"></div>
+  <div id="who"></div>
+  <div id="late" hidden></div>
+  <div id="clock" aria-live="off"></div>
+  <div id="foot"><span id="nxt"></span><span id="hint"></span></div>
+  <div id="bar"></div>
+  <div id="ctl" hidden>
+    <button id="bprev" type="button">◂ Préc.</button>
+    <button id="bm" type="button">−1 min</button>
+    <button class="pri" id="bplay" type="button">Start</button>
+    <button id="bp" type="button">+1 min</button>
+    <button id="bed" type="button">Régler…</button>
+    <button id="bnext" type="button">Suivant ▸</button>
+    <button id="brst" type="button">↺ Remettre</button>
+    <button id="bfs" type="button">Plein écran</button>
+    <button id="bquit" type="button">Line-up</button>
+  </div>
+  <div id="ed" hidden>
+    <form id="edf">
+      <h3>Régler le temps restant</h3>
+      <p id="edw"></p>
+      <div class="hms">
+        <label>Heures<input id="eh" type="number" inputmode="numeric" min="0" max="9"></label>
+        <label>Minutes<input id="em" type="number" inputmode="numeric" min="0" max="59"></label>
+        <label>Secondes<input id="es" type="number" inputmode="numeric" min="0" max="59"></label>
+      </div>
+      <div class="pre" id="pre"><button type="button" data-m="5">5 min</button><button type="button" data-m="10">10 min</button><button type="button" data-m="15">15 min</button><button type="button" data-m="30">30 min</button><button type="button" data-m="full">Durée du set</button></div>
+      <div class="eb"><button type="button" class="ghost" id="ecancel">Annuler</button><button type="submit" class="pri">Valider</button></div>
+    </form>
+  </div>
+</section>
+
+<script>
+{
+const KEY='chronoDJ.v1';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const def={lineup:[{id:uid(),name:'Opening',min:45,end:'20:45'},{id:uid(),name:'DJ Nova',min:60,end:'21:45'},{id:uid(),name:'Kaya',min:75,end:'23:00'},{id:uid(),name:'Closing B2B',min:90,end:'00:30'}],idx:0,running:false,fresh:true,short:0,endAt:0,left:45*60000,warn:5,crit:1,blk:30,lateThr:5,col:'#f2f2f2',stage:false,v:2};
+let S;
+let raw=null;try{raw=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
+S=Object.assign({},def,raw||{});
+if(raw&&!(raw.v>=2)){S.col='#f2f2f2';S.blk=30;S.v=2}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const cur=()=>S.lineup[S.idx];
+const durMs=d=>(d?d.min:0)*60000;
+const hm=t=>{const x=new Date(t);return String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0')};
+const toMin=v=>{const[a,b]=String(v).split(':').map(Number);return a*60+b};
+const fromMin=m=>{m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+/* heure de fin : l'occurrence la plus proche de maintenant (gère les sets après minuit) */
+function schedEnd(d){
+  if(!d||!/^\d\d:\d\d$/.test(d.end||''))return null;
+  const now=Date.now(),x=new Date();const[h,m]=d.end.split(':').map(Number);x.setHours(h,m,0,0);
+  let t=x.getTime();if(t-now>12*3600e3)t-=864e5;if(now-t>12*3600e3)t+=864e5;return t;
+}
+
+/* ---------- Réglages ---------- */
+function whenTxt(i){
+  const d=S.lineup[i];if(!d.end)return 'Pas d\'heure de fin : chrono à la durée';
+  const st=toMin(d.end)-d.min,p=S.lineup[i-1];
+  let t=`Créneau <b>${fromMin(st)} → ${esc(d.end)}</b>`;
+  if(p&&p.end){const gap=((st-toMin(p.end))%1440+1440)%1440;if(gap>0&&gap<720)t+=` · <span class="bad">trou de ${gap} min après le DJ précédent</span>`;else if(gap>720)t+=` · <span class="bad">chevauche le DJ précédent de ${1440-gap} min</span>`}
+  return t;
+}
+function renderList(){
+  const L=S.lineup;
+  $('list').innerHTML=L.length?L.map((d,i)=>`<li class="row${i===S.idx?' cur':''}" data-i="${i}">
+    <span class="num">${i+1}</span>
+    <input value="${esc(d.name)}" data-f="name" aria-label="Nom du DJ ${i+1}">
+    <div class="dur"><input type="number" inputmode="numeric" min="1" max="600" value="${d.min}" data-f="min" aria-label="Durée ${i+1}"><span>min</span></div>
+    <div class="fin"><span>fin</span><input type="time" value="${esc(d.end||'')}" data-f="end" aria-label="Heure de fin ${i+1}"></div>
+    <div class="acts"><button type="button" data-a="up" aria-label="Monter" ${i?'':'disabled'}>↑</button><button type="button" data-a="dn" aria-label="Descendre" ${i<L.length-1?'':'disabled'}>↓</button><button type="button" data-a="del" aria-label="Supprimer">✕</button></div>
+    <small class="when">${whenTxt(i)}</small>
+  </li>`).join(''):'<li class="empty">Aucun DJ pour l\'instant. Ajoute le premier ci-dessous.</li>';
+  const t=L.reduce((a,d)=>a+d.min,0);
+  $('total').textContent=L.length?`${L.length} set${L.length>1?'s':''}, ${Math.floor(t/60)} h ${String(t%60).padStart(2,'0')} au total`:'';
+  $('tostage').disabled=!L.length;
+}
+$('list').addEventListener('change',e=>{
+  const li=e.target.closest('li[data-i]');if(!li)return;const d=S.lineup[+li.dataset.i];
+  if(e.target.dataset.f==='name')d.name=e.target.value.trim()||'DJ';
+  if(e.target.dataset.f==='min'){d.min=Math.max(1,Math.min(600,Math.round(+e.target.value)||1));if(+li.dataset.i===S.idx&&S.fresh)S.left=durMs(d)}
+  if(e.target.dataset.f==='end')d.end=e.target.value||'';
+  save();renderList();
+});
+$('list').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-a]');if(!b)return;const i=+b.closest('li').dataset.i,L=S.lineup,a=b.dataset.a;
+  const c=cur();
+  if(a==='del')L.splice(i,1);
+  if(a==='up'&&i>0)[L[i-1],L[i]]=[L[i],L[i-1]];
+  if(a==='dn'&&i<L.length-1)[L[i+1],L[i]]=[L[i],L[i+1]];
+  const ni=L.indexOf(c);
+  if(ni>=0)S.idx=ni;else{S.idx=Math.min(S.idx,Math.max(0,L.length-1));S.running=false;S.fresh=true;S.short=0;S.left=durMs(cur())}
+  save();renderList();
+});
+$('addf').addEventListener('submit',e=>{
+  e.preventDefault();const n=$('an').value.trim();if(!n){$('an').focus();return}
+  const m=Math.max(1,Math.min(600,Math.round(+$('am').value)||60));
+  const last=S.lineup[S.lineup.length-1];
+  const end=$('ae').value||(last&&last.end?fromMin(toMin(last.end)+m):'');
+  S.lineup.push({id:uid(),name:n,min:m,end});if(S.lineup.length===1){S.idx=0;S.fresh=true;S.left=durMs(cur())}
+  $('an').value='';$('ae').value='';save();renderList();$('an').focus();
+});
+save();
+for(const k of ['warn','crit','blk','col']){$(k).value=S[k];$(k).addEventListener('change',()=>{S[k]=['warn','crit','blk'].includes(k)?Math.max(0,+$(k).value||0):$(k).value;save()})}
+$('lthr').value=S.lateThr;$('lthr').addEventListener('change',()=>{S.lateThr=Math.max(1,+$('lthr').value||5);save()});
+$('afill').addEventListener('click',()=>{const v=$('as').value;if(!v)return;let t=toMin(v);for(const d of S.lineup){t+=d.min;d.end=fromMin(t)}save();renderList()});
+$('reset').addEventListener('click',()=>{S.idx=0;S.running=false;S.fresh=true;S.short=0;S.left=durMs(cur());save();renderList()});
+$('tostage').addEventListener('click',()=>{if(!S.lineup.length)return;openStage(true)});
+
+/* ---------- Scène ---------- */
+const stage=$('stage');
+let wake=null,tick=null,hideT=null;
+async function lockOn(){
+  if(!('wakeLock' in navigator)){$('wl').textContent='Veille écran : non gérée ici';return}
+  try{wake=await navigator.wakeLock.request('screen');$('wl').textContent='';wake.addEventListener('release',()=>{wake=null})}
+  catch(e){$('wl').textContent='Veille écran : refusée par le navigateur'}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.stage&&!wake)lockOn()});
+function leftMs(){
+  if(S.running)return S.endAt-Date.now();
+  const e=S.fresh&&schedEnd(cur());
+  if(e)return Math.min(durMs(cur()),e-Date.now());
+  return S.left;
+}
+function fmt(ms){
+  const neg=ms<0,a=Math.abs(ms),t=neg?Math.floor(a/1000):Math.ceil(a/1000);
+  const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=String(t%60).padStart(2,'0');
+  return (neg?'+':'')+(h>0?`${h}:${String(m).padStart(2,'0')}:${s}`:`${m}:${s}`);
+}
+function draw(){
+  const d=cur();if(!d)return;
+  const ms=leftMs(),total=durMs(d);
+  const txt=fmt(ms);
+  $('clock').innerHTML=[...txt].map(c=>`<span class="${c===':'?'c':c==='+'?'s':''}">${c}</span>`).join('');
+  $('clock').style.fontSize=txt.length>5?'min(24vw,52vh)':'';
+  $('who').textContent=d.name;
+  const n=S.lineup[S.idx+1];
+  $('nxt').textContent=n?`Ensuite : ${n.name}`:'Dernier set';
+  const se=schedEnd(d);
+  $('hint').textContent=(S.running?'':(S.fresh?'Prêt · ':'En pause · '))+(se?`fin ${S.running?hm(S.endAt):d.end}`:'');
+  const late=$('late');
+  if(S.running&&S.short>0){late.hidden=false;late.textContent=`Set raccourci de ${S.short} min · fin maintenue à ${hm(S.endAt)}`}
+  else if(S.fresh&&se&&total-ms>=S.lateThr*60000&&ms>0){late.hidden=false;late.textContent=`Retard : il ne reste que ${Math.ceil(ms/60000)} min sur ${d.min}`}
+  else late.hidden=true;
+  $('bar').style.width=Math.max(0,Math.min(100,(1-ms/total)*100))+'%';
+  stage.style.setProperty('--digit',S.col);
+  stage.classList.toggle('idle',!S.running);
+  stage.classList.toggle('over',ms<0);
+  const live=ms>=0,isC=live&&S.crit>0&&ms<=S.crit*60000;
+  stage.classList.toggle('blink',live&&S.running&&S.blk>0&&ms<=S.blk*1000);
+  stage.classList.toggle('crit',isC);
+  stage.classList.toggle('warn',live&&!isC&&S.warn>0&&ms<=S.warn*60000);
+  $('bplay').textContent=S.running?'Pause':(S.fresh?'Start':'Reprendre');
+  $('bprev').disabled=S.idx===0;
+  $('bnext').disabled=S.idx>=S.lineup.length-1;
+}
+function play(){
+  if(S.running){S.left=S.endAt-Date.now();S.running=false}
+  else{
+    const e=S.fresh&&schedEnd(cur());
+    if(e){S.endAt=e;const lost=durMs(cur())-(e-Date.now());S.short=lost>=S.lateThr*60000?Math.round(lost/60000):0}
+    else S.endAt=Date.now()+S.left;
+    S.fresh=false;S.running=true;lockOn();
+  }
+  save();draw();
+}
+function go(i){
+  if(i<0||i>=S.lineup.length)return;
+  S.idx=i;S.running=false;S.fresh=true;S.short=0;S.left=durMs(cur());save();draw();
+}
+function adj(min){if(S.running)S.endAt+=min*60000;else{S.left=leftMs()+min*60000;S.fresh=false}save();draw()}
+function showCtl(){$('ctl').hidden=false;clearTimeout(hideT);hideT=setTimeout(()=>$('ctl').hidden=true,5000)}
+function openStage(fs){
+  S.stage=true;save();
+  $('setup').hidden=true;stage.hidden=false;draw();
+  clearInterval(tick);tick=setInterval(draw,200);
+  lockOn();showCtl();
+  if(fs)goFs();
+}
+function closeStage(){
+  S.stage=false;save();clearInterval(tick);
+  stage.hidden=true;$('setup').hidden=false;renderList();
+  if(wake){wake.release().catch(()=>{});wake=null}
+  if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+}
+function goFs(){
+  const el=document.documentElement;
+  try{const p=el.requestFullscreen?el.requestFullscreen({navigationUI:'hide'}):el.webkitRequestFullscreen&&el.webkitRequestFullscreen();if(p&&p.catch)p.catch(()=>{})}catch(e){}
+}
+stage.addEventListener('click',e=>{
+  if(e.target.closest('#ctl')||!ed.hidden)return;
+  if($('ctl').hidden)showCtl();else $('ctl').hidden=true;
+});
+$('ctl').addEventListener('click',showCtl);
+$('bplay').onclick=play;
+$('bnext').onclick=()=>go(S.idx+1);
+$('bprev').onclick=()=>go(S.idx-1);
+$('bp').onclick=()=>adj(1);
+$('bm').onclick=()=>adj(-1);
+$('brst').onclick=()=>{S.running=false;S.fresh=true;S.short=0;S.left=durMs(cur());save();draw()};
+$('bfs').onclick=()=>document.fullscreenElement?document.exitFullscreen().catch(()=>{}):goFs();
+$('bquit').onclick=closeStage;
+const ed=$('ed');
+function fillEd(ms){const t=Math.max(0,Math.ceil(ms/1000));$('eh').value=Math.floor(t/3600);$('em').value=Math.floor(t%3600/60);$('es').value=t%60}
+function openEd(){
+  clearTimeout(hideT);$('ctl').hidden=true;
+  fillEd(leftMs());
+  $('edw').textContent=`${cur().name} · ${S.running?'le chrono continue de tourner pendant le réglage':'en pause'}`;
+  ed.hidden=false;$('em').focus();$('em').select();
+}
+function closeEd(){ed.hidden=true}
+$('bed').onclick=e=>{e.stopPropagation();openEd()};
+$('ecancel').onclick=closeEd;
+ed.addEventListener('click',e=>{e.stopPropagation();if(e.target===ed)closeEd()});
+$('pre').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;fillEd(b.dataset.m==='full'?durMs(cur()):+b.dataset.m*60000)});
+$('edf').addEventListener('submit',e=>{
+  e.preventDefault();
+  const v=id=>Math.max(0,Math.floor(+$(id).value)||0);
+  const ms=(Math.min(v('eh'),9)*3600+Math.min(v('em'),59)*60+Math.min(v('es'),59))*1000;
+  if(S.running)S.endAt=Date.now()+ms;else{S.left=ms;S.fresh=false}
+  save();closeEd();draw();
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!ed.hidden){closeEd();return}
+  if(stage.hidden||!ed.hidden||e.target.matches('input,select'))return;
+  if(e.code==='Space'){e.preventDefault();play()}
+  else if(e.key==='ArrowRight'||e.key==='n')go(S.idx+1);
+  else if(e.key==='ArrowLeft')go(S.idx-1);
+  else if(e.key==='f'||e.key==='F')$('bfs').click();
+  else if(e.key==='Escape')$('ctl').hidden=true;
+});
+
+if(S.idx>=S.lineup.length)S.idx=0;
+if(!S.running&&cur()&&!(S.left>0||S.left<0))S.left=durMs(cur());
+if(typeof S.fresh!=='boolean')S.fresh=!S.running&&S.left===durMs(cur());
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude\.ai|claudeusercontent/.test(location.hostname)){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
+renderList();
+if(S.stage&&S.lineup.length)openStage(false);
+}
+</script>
+</body>
+</html>
