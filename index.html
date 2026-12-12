@@ -203,7 +203,9 @@ body.libre .add{grid-template-columns:minmax(0,1fr) 5.5em auto}
 window.addEventListener('error',function(e){var b=document.getElementById('err');if(!b)return;b.hidden=false;b.textContent='Erreur : '+(e.message||e)+(e.lineno?' (ligne '+e.lineno+')':'')+'\nFais une capture et envoie-la.'});
 </script>
 <script>
-{
+/* IIFE et non bloc { } : Safari 16 perd les variables let/const du bloc dans les fonctions déclarées dedans */
+(function(){
+'use strict';
 const KEY='chronoDJ.v1';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -436,7 +438,7 @@ if(typeof S.fresh!=='boolean')S.fresh=!S.running&&S.left===durMs(cur());
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude\.ai|claudeusercontent/.test(location.hostname)){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
 renderMode();renderList();
 if(S.stage&&LU().length)openStage(false);
-}
+})();
 </script>
 </body>
 </html>
